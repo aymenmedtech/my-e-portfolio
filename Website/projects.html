@@ -21,12 +21,8 @@
             </nav>
             <header>
                 <h1>Projects</h1>
-                <p>Selected engineering work in robotics, embedded systems, and telemetry.</p>
             </header>
         </div>
-
-        <section id="projects">
-            <h2>Featured Work</h2>
 
             <div class="project">
                 <h3>Medtech ERA</h3>
@@ -38,6 +34,12 @@
                 <h3>Aerodata</h3>
                 <p>I developed the transmitter for a compact wireless telemetry system for UAVs, handling the complete firmware stack and PCB design from schematic to routed layout. The system collects multi-sensor data, performs onboard processing, and streams it reliably over RF in real time. I overcame challenges with noisy sensors, limited MCU resources, and tight PCB constraints, gaining hands-on experience in embedded firmware, sensor interfacing, RF communication, and PCB layout. Future improvements include a more powerful STM32 MCU, LoRa communication, and a compact integrated PCB to enhance performance, range, and UAV compatibility.</p>
                 <a class="load-more" href="aerodata.html" target="_blank" rel="noopener noreferrer">Read more</a>
+            </div>
+
+            <div class="project">
+                <h3>AeroData Sim</h3>
+                <p>I built AeroData Sim, a Python simulation of the second-generation UAV telemetry system, because the upgraded components (STM32, BMI270, IIS2MDC, BMP581, MAX-M10S, SX1262) are not available in Tunisia. The simulator generates a synthetic NED trajectory, produces noisy sensor data, runs a quaternion MEKF for attitude and a three-state Kalman filter for altitude, and sends the estimates through binary CRC-protected frames over a simulated LoRa link with loss and delay. I overcame challenges with navigation conventions, estimator validation, and a barometer offset fixed by adding bias as a filter state, while improving my Python through modular, tested code (21 tests). Future work includes building the real hardware to validate the simulation, and extending the tool into a configurable qualification platform with sensor libraries, fault injection, and batch comparisons of sensor set, failure profile, and RF quality.</p>
+                <a class="load-more" href="aerodata-sim.html" target="_blank" rel="noopener noreferrer">Read more</a>
             </div>
         </section>
 

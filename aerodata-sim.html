@@ -9,36 +9,108 @@
     <link rel="stylesheet" href="./static/styles.css">
 </head>
 <body>
-    <div class="container">
+    <div class="container blog-container-wide">
         <header>
             <h1>AeroData Sim</h1>
             <p><a href="projects.html">← Back to projects</a></p>
         </header>
 
         <section id="blog-content"></section>
+
+        <footer>
+            <p>2026 - Aymen Saad.</p>
+        </footer>
     </div>
 
     <script>
-        function appendTextParagraph(container, text) {
+        function parseTableRow(line) {
+            return line
+                .trim()
+                .replace(/^\|/, '')
+                .replace(/\|$/, '')
+                .split('|')
+                .map((cell) => cell.trim());
+        }
+
+        function isTableSeparator(line) {
+            const cells = parseTableRow(line);
+            return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
+        }
+
+        function buildTable(tableLines) {
+            const wrap = document.createElement('div');
+            wrap.className = 'blog-table-wrap';
+
+            const table = document.createElement('table');
+            table.className = 'blog-table';
+
+            const headers = parseTableRow(tableLines[0]);
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+            headers.forEach((cellText) => {
+                const th = document.createElement('th');
+                th.textContent = cellText;
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            tableLines.slice(2).forEach((rowLine) => {
+                const tr = document.createElement('tr');
+                parseTableRow(rowLine).forEach((cellText) => {
+                    const td = document.createElement('td');
+                    td.textContent = cellText;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            wrap.appendChild(table);
+            return wrap;
+        }
+
+        function appendTextBlock(container, text) {
             let paragraphLines = [];
+            let tableLines = [];
 
             function flushParagraph() {
                 if (paragraphLines.length === 0) {
                     return;
                 }
-
                 const paragraph = document.createElement('p');
                 paragraph.textContent = paragraphLines.join(' ');
                 container.appendChild(paragraph);
                 paragraphLines = [];
             }
 
+            function flushTable() {
+                if (tableLines.length >= 2 && isTableSeparator(tableLines[1])) {
+                    container.appendChild(buildTable(tableLines));
+                } else {
+                    tableLines.forEach((line) => paragraphLines.push(line));
+                    flushParagraph();
+                }
+                tableLines = [];
+            }
+
             text.split('\n').forEach((line) => {
                 const cleanedLine = line.trim();
 
                 if (!cleanedLine) {
+                    if (tableLines.length > 0) flushTable();
                     flushParagraph();
                     return;
+                }
+
+                if (cleanedLine.startsWith('|') && cleanedLine.endsWith('|')) {
+                    flushParagraph();
+                    tableLines.push(cleanedLine);
+                    return;
+                }
+
+                if (tableLines.length > 0) {
+                    flushTable();
                 }
 
                 const headingMatch = cleanedLine.match(/^(#{3,4})\s+(.+)$/);
@@ -53,7 +125,102 @@
                 paragraphLines.push(cleanedLine);
             });
 
+            if (tableLines.length > 0) flushTable();
             flushParagraph();
+        }
+
+        function buildFigureBlock(imagePaths, captions) {
+            if (imagePaths.length === 1) {
+                const figure = document.createElement('figure');
+                figure.className = 'blog-figure-single';
+
+                const link = document.createElement('a');
+                link.href = imagePaths[0];
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.title = 'Click to view full-resolution figure';
+
+                const image = document.createElement('img');
+                image.src = imagePaths[0];
+                image.alt = captions[0] || 'AeroData Sim figure';
+                image.loading = 'lazy';
+
+                link.appendChild(image);
+                figure.appendChild(link);
+
+                if (captions[0]) {
+                    const caption = document.createElement('figcaption');
+                    caption.textContent = captions[0];
+                    figure.appendChild(caption);
+                }
+
+                return figure;
+            }
+
+            const figureGrid = document.createElement('div');
+            figureGrid.className = 'blog-figure-grid';
+
+            imagePaths.forEach((imagePath, index) => {
+                const figure = document.createElement('figure');
+                figure.className = 'blog-figure';
+
+                const image = document.createElement('img');
+                image.src = imagePath;
+                image.alt = captions[index] || `AeroData Sim figure ${index + 1}`;
+                image.loading = 'lazy';
+
+                figure.appendChild(image);
+
+                if (captions[index]) {
+                    const caption = document.createElement('figcaption');
+                    caption.textContent = captions[index];
+                    figure.appendChild(caption);
+                }
+
+                figureGrid.appendChild(figure);
+            });
+
+            return figureGrid;
+        }
+
+        function renderStructuredText(container, text) {
+            const markerPattern = /\[(IMAGE|CAPTION)\](.*?)\[\/\1\]/g;
+            let lastIndex = 0;
+            let match;
+            const pendingImages = [];
+            const pendingCaptions = [];
+
+            function flushFigures() {
+                if (pendingImages.length === 0) {
+                    return;
+                }
+                container.appendChild(
+                    buildFigureBlock(pendingImages.splice(0), pendingCaptions.splice(0))
+                );
+            }
+
+            while ((match = markerPattern.exec(text)) !== null) {
+                const precedingText = text.slice(lastIndex, match.index);
+                if (precedingText.trim()) {
+                    flushFigures();
+                    appendTextBlock(container, precedingText);
+                }
+
+                if (match[1] === 'IMAGE') {
+                    pendingImages.push(match[2]);
+                } else {
+                    pendingCaptions.push(match[2]);
+                }
+
+                lastIndex = markerPattern.lastIndex;
+            }
+
+            const trailingText = text.slice(lastIndex);
+            flushFigures();
+
+            if (trailingText.trim()) {
+                appendTextBlock(container, trailingText);
+            }
         }
 
         async function loadBlog() {
@@ -62,14 +229,16 @@
                 const data = await response.json();
                 const container = document.getElementById('blog-content');
 
-                Object.entries(data.vlog).forEach(([heading, text]) => {
+                const fragments = Object.entries(data.vlog).map(([heading, text]) => {
                     const section = document.createElement('section');
                     const headingElement = document.createElement('h2');
                     headingElement.textContent = heading.replace(/([A-Z])/g, ' $1').trim();
                     section.appendChild(headingElement);
-                    appendTextParagraph(section, text);
-                    container.appendChild(section);
+                    renderStructuredText(section, text);
+                    return section;
                 });
+
+                container.replaceChildren(...fragments);
             } catch (error) {
                 console.error('Failed to load AeroData Sim blog:', error);
             }
